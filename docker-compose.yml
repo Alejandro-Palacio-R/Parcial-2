@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: pool_auth
+      POSTGRES_USER: pool
+      POSTGRES_PASSWORD: pool
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pool -d pool_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pool_tickets
+      MYSQL_USER: pool
+      MYSQL_PASSWORD: pool
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pool_auth
+      SPRING_DATASOURCE_USERNAME: pool
+      SPRING_DATASOURCE_PASSWORD: pool
+      JWT_SECRET: change-this-secret-change-this-secret-32
+      JWT_EXPIRATION_MINUTES: 180
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+
+  ticket-service:
+    build:
+      context: .
+      dockerfile: ticket-service/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pool_tickets?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: pool
+      SPRING_DATASOURCE_PASSWORD: pool
+      JWT_SECRET: change-this-secret-change-this-secret-32
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+
+  pool-service:
+    build:
+      context: .
+      dockerfile: pool-service/Dockerfile
+    ports:
+      - "8083:8083"
+
+  gateway-service:
+    build:
+      context: .
+      dockerfile: gateway-service/Dockerfile
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      TICKET_SERVICE_URL: http://ticket-service:8082
+      POOL_SERVICE_URL: http://pool-service:8083
+    depends_on:
+      - auth-service
+      - ticket-service
+      - pool-service
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres_data:
+  mysql_data:

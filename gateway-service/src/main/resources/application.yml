@@ -1,0 +1,7 @@
+server:
+  port: 8080
+
+services:
+  auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  ticket-url: ${TICKET_SERVICE_URL:http://localhost:8082}
+  pool-url: ${POOL_SERVICE_URL:http://localhost:8083}

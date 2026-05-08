@@ -1,0 +1,9 @@
+.idea
+out
+target
+**/target
+**/node_modules
+gateway-service/frontend/dist
+.git
+.gitignore
+*.iml
